@@ -171,7 +171,7 @@ The language refuses anything that would build or calculate a wrong model, and a
 - a `MAKE PROCESS` block run again after it was changed;
 - a calculation on a product system that is out of date (one of its processes was edited, linked, moved or parameterised, or its links no longer match its processes) or that failed `VALIDATE`. `olcabasic_reset` and a new session do not get round either: the links are compared with the database every time, and a system not checked in the session is checked before it is calculated;
 - an output that would create a flow by accident, a new emission that the method has no factor for, Monte Carlo with nothing uncertain, allocation without factors;
-- an amount that openLCA would work out differently from olcaBASIC once it is a formula (olcaBASIC writes `SQR`, `LOG` and `INT` in openLCA's terms, writes `IF(condition, a, b)` as openLCA's `if()`, and refuses a comparison anywhere else);
+- an amount that openLCA would refuse or work out differently once it is a formula. olcaBASIC uses openLCA's maths: every function has openLCA's name and meaning (`SQR` squares, `LOG` is base 10, `INT` cuts towards zero), values inside brackets are separated with `;`, `IF(condition; a; b)` is openLCA's `if()`, and a comparison anywhere but the condition of `IF` is refused;
 - in an EPD: a module using another module's process, and any broken rule of the programme.
 
 Three kinds of command ask a person a question, and only run in the olcaBASIC terminal: `PARAMETERISE ... ALL`, changing an impact method olcaBASIC did not make, and `SHUTDOWN SERVER`. Through the MCP they are refused with a hint that says so.
