@@ -18,7 +18,7 @@ END BRIDGE
 BRIDGE "steel", kg
   PROVIDER "{STEEL}"
 END BRIDGE
-LET elec = 2.5
+PARAMETER elec = 2.5
 MAKE PROCESS "Widget"
   OUTPUT MAKE FLOW "Widget", 1, kg, PRODUCT
   INPUT USE PROCESS "BRIDGE | electricity | kWh", elec, kWh

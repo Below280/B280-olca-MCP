@@ -44,10 +44,10 @@ MAX_ROWS = 50
 RUN_DESCRIPTION = """\
 Run olcaBASIC code against openLCA, in a session that keeps its state between calls.
 1. One statement per line; names in "double quotes"; blocks end with END <word>.
-2. Explore with FIND, SHOW and CAT; build with BRIDGE, MAKE PROCESS and SYSTEM; analyse with CALCULATE "system" USING "method", then RESULT ... on the result it leaves open, CONTRIBUTION, SENSITIVITY.
+2. Explore with FIND, SHOW and CAT; build with BRIDGE, MAKE PROCESS and SYSTEM; analyse with CALCULATE "system" USING "method", then RESULT ... on the result it leaves open, CONTRIBUTION, SENSITIVITY. PARAMETER name = value makes an openLCA parameter (global at the top level, the process's own inside MAKE PROCESS or BRIDGE, the scenario's value inside SCENARIO); LET is a program variable and never writes to openLCA.
 3. The language refuses anything that would build or calculate a wrong model: a background process used without a bridge, an ambiguous or partial name, a changed block run again, a product system that is out of date or failed VALIDATE, a programme rule broken in an EPD. There is no override. Each error gives the line and a hint that says what to type: do that.
 4. A program stops at its first error. dry_run=true checks a program without touching openLCA. Use a FOR loop in one program for batch work.
-5. The reply is JSON: ok, text, data (the structured result of each command, RESULT queries included), errors, warnings. DELETE needs CONFIRM DELETE ON. Commands that ask a person (PARAMETERISE ... ALL, changing a method olcaBASIC did not make, SHUTDOWN SERVER) only run in the olcaBASIC terminal.
+5. The reply is JSON: ok, text, data (the structured result of each command, RESULT queries included), errors, warnings. DELETE needs CONFIRM DELETE ON. Commands that ask a person (PARAMETERISE ... ALL, changing a method olcaBASIC did not make, SHUTDOWN SERVER) only run in the olcaBASIC terminal; INPUT runs here only with a DEFAULT, which it takes.
 Call olcabasic_help first for the command list; olcabasic_help with a topic or a command name gives syntax and examples."""
 
 HELP_DESCRIPTION = (

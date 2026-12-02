@@ -64,7 +64,7 @@ Without the flag, a call to an old tool name is answered with an error that says
 | `create_bridge` | `BRIDGE "name", unit ... PROVIDER "uuid" ... END BRIDGE` |
 | `create_process` | `MAKE PROCESS "name" ... END PROCESS` |
 | `edit_process` | `EDIT PROCESS "name" ... END EDIT` |
-| `create_global_parameter` | `LET name = value` at the top level (it becomes a global parameter when a process uses it), `UPDATE PARAMETER` to change one |
+| `create_global_parameter` | `PARAMETER name = value` at the top level (it becomes a global parameter when a process uses it), `UPDATE PARAMETER` to write one straight away. (From olcaBASIC 0.5.0 `LET` is a program variable and never writes to openLCA.) |
 | `create_system` | `SYSTEM "process name"` |
 | `delete_entity` | `CONFIRM DELETE ON`, then `DELETE PROCESS "name"`, `DELETE SYSTEM "name"` or `DELETE FLOW "name"` |
 | `validate_system` | `VALIDATE "system"` |

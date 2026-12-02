@@ -51,7 +51,7 @@ B_STEEL = "BRIDGE | steel | kg"
 
 
 def widget(steel="0.8", extra=""):
-    return FOLDERS + BRIDGES + f'''LET elec = 2.5
+    return FOLDERS + BRIDGES + f'''PARAMETER elec = 2.5
 MAKE PROCESS "Widget"
   OUTPUT MAKE FLOW "Widget", 1, kg, PRODUCT
   INPUT USE PROCESS "{B_ELEC}", elec, kWh
