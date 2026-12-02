@@ -12,7 +12,7 @@ work count without the checks everything else passes:
     folder starts with '00: ', so background data such as ecoinvent is
     never edited;
   - each product system holding a process the code changed is marked
-    out of date and unvalidated, so CALCULATE, CONTRIBUTION, the EPD
+    out of date and unvalidated, so CALCULATE, MONTECARLO, the EPD
     commands and the rest refuse it until it is built again and passes
     VALIDATE. The bridge rule and the structure check also read the
     database itself at those gates, so they hold even for a write made

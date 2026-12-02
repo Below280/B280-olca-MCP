@@ -74,9 +74,9 @@ same goes for units of one flow property (MJ and kWh, kg and t).
 CHECKING A MODEL
 ----------------
 There are three tiers, and the first is not enough on its own.
-  Tier 1, structure: CHECK "system" TIER 1 (and AUDIT FOLDER). Its
-    output says that it checked structure only. Never report it as
-    'the model checks out'.
+  Tier 1, structure: VALIDATE "system" (and AUDIT FOLDER). It checks
+    structure only, and says so. Never report it as 'the model checks
+    out'.
   Tier 2, source comparison: ask the user for the source data (a
     paper, a spreadsheet, an LCI report), then EXTRACT FOLDER and
     compare exchange by exchange: amounts, units, anything missing.

@@ -38,10 +38,10 @@ SET PROCESS FOLDER "00: Test"
 SET FLOW FOLDER "00: Test"
 '''
 
-BRIDGES = f'''BRIDGE "electricity", kWh
+BRIDGES = f'''MAKE BRIDGE "electricity", kWh
   PROVIDER "{ELECTRICITY}" LOCATION "GB"
 END BRIDGE
-BRIDGE "steel", kg
+MAKE BRIDGE "steel", kg
   PROVIDER "{STEEL}"
 END BRIDGE
 '''
@@ -60,7 +60,7 @@ MAKE PROCESS "Widget"
 '''
 
 
-SYSTEM = 'SYSTEM "Widget"\nVALIDATE "Widget"\n'
+SYSTEM = 'MAKE SYSTEM "Widget"\nVALIDATE "Widget"\n'
 CALC = f'CALCULATE "Widget" USING "{EF}"'
 
 EPD_FOLDER = "00: Test EPD"
@@ -89,12 +89,12 @@ def epd_block(modules="A1, A2, A3, C1, C2, C3, C4, D", extra="",
 
 
 def epd_bridges(electricity="RESIDUAL", steel_data=SECONDARY):
-    return f'''BRIDGE "Steel", kg
+    return f'''MAKE BRIDGE "Steel", kg
   PROVIDER "{STEEL}"
   {steel_data}
   {RATINGS}
 END BRIDGE
-BRIDGE "Electricity", kWh
+MAKE BRIDGE "Electricity", kWh
   PROVIDER "{ELECTRICITY}" LOCATION "GB"
   ELECTRICITY {electricity}
   COUNTRY "GB"
@@ -102,12 +102,12 @@ BRIDGE "Electricity", kWh
   DATA PRIMARY SOURCE "Database" PROVIDER "synthetic 1" YEAR 2024
   {RATINGS}
 END BRIDGE
-BRIDGE "Lorry", t*km
+MAKE BRIDGE "Lorry", t*km
   PROVIDER "{TRANSPORT}"
   DATA PRIMARY SOURCE "Database" PROVIDER "synthetic 1" YEAR 2024
   {RATINGS}
 END BRIDGE
-BRIDGE "Landfill", kg WASTE
+MAKE BRIDGE "Landfill", kg WASTE
   PROVIDER "{LANDFILL}"
   {SECONDARY}
   {RATINGS}
@@ -307,10 +307,10 @@ END MODULE''',
     Shortcut(
         "a process name that several processes share", "names",
         setup=[FOLDERS],
-        program=f'''BRIDGE "electricity", kWh
+        program=f'''MAKE BRIDGE "electricity", kWh
   PROVIDER "{ELECTRICITY}"
 END BRIDGE''',
-        at='BRIDGE "electricity", kWh',
+        at='MAKE BRIDGE "electricity", kWh',
         message=("matches 3 processes",),
         hint=("LOCATION",)),
     Shortcut(
@@ -351,10 +351,10 @@ END PROCESS''',
     Shortcut(
         "a bridge block that now names another provider", "changed block",
         setup=[FOLDERS + BRIDGES],
-        program=f'''BRIDGE "electricity", kWh
+        program=f'''MAKE BRIDGE "electricity", kWh
   PROVIDER "{ELECTRICITY}" LOCATION "DE"
 END BRIDGE''',
-        at='BRIDGE "electricity", kWh',
+        at='MAKE BRIDGE "electricity", kWh',
         message=("the bridge exists and passes on", "[GB]", "[DE]"),
         hint=('EDIT PROCESS "BRIDGE | electricity | kWh"',)),
     Shortcut(
@@ -371,14 +371,14 @@ END BRIDGE''',
         setup=[widget() + SYSTEM,
                f'EDIT PROCESS "Widget"\n  UPDATE INPUT "{B_STEEL}", 1.5, kg\n'
                f'END EDIT',
-               'DELETE SYSTEM "Widget"\nSYSTEM "Widget"'],
+               'DELETE SYSTEM "Widget"\nMAKE SYSTEM "Widget"'],
         program=CALC,
         at="CALCULATE",
         message=("has not passed VALIDATE since",),
         hint=('VALIDATE "Widget"',)),
     Shortcut(
         "a calculation after a failed VALIDATE", "validation",
-        setup=[widget() + 'SYSTEM "Widget"\n', break_widget,
+        setup=[widget() + 'MAKE SYSTEM "Widget"\n', break_widget,
                'VALIDATE "Widget"'],
         program=CALC,
         at="CALCULATE",
@@ -386,7 +386,7 @@ END BRIDGE''',
         hint=('DELETE SYSTEM "Widget"', "VALIDATE")),
     Shortcut(
         "a failed VALIDATE, then RESET", "validation",
-        setup=[widget() + 'SYSTEM "Widget"\n', break_widget,
+        setup=[widget() + 'MAKE SYSTEM "Widget"\n', break_widget,
                'VALIDATE "Widget"', reset],
         program=CALC,
         at="CALCULATE",
@@ -394,7 +394,7 @@ END BRIDGE''',
         hint=('DELETE SYSTEM "Widget"', "VALIDATE")),
     Shortcut(
         "a failed VALIDATE, then a new session", "validation",
-        setup=[widget() + 'SYSTEM "Widget"\n', break_widget,
+        setup=[widget() + 'MAKE SYSTEM "Widget"\n', break_widget,
                'VALIDATE "Widget"', new_session],
         program=CALC,
         at="CALCULATE",

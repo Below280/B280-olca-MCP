@@ -80,14 +80,14 @@ def model(harness):
     program = f'''DATABASE FAMILY "ecoinvent"
 SET PROCESS FOLDER "{FOLDER}"
 SET FLOW FOLDER "{FOLDER}"
-BRIDGE "{BRIDGE_SHORT}", kWh
+MAKE BRIDGE "{BRIDGE_SHORT}", kWh
   PROVIDER "{provider}" LOCATION "{location}"
 END BRIDGE
 MAKE PROCESS "{NAME}"
   OUTPUT MAKE FLOW "{NAME}", 1, kg, PRODUCT
   INPUT USE PROCESS "{BRIDGE}", 2, kWh
 END PROCESS
-SYSTEM "{NAME}"
+MAKE SYSTEM "{NAME}"
 VALIDATE "{NAME}"
 '''
     ok(harness, program)
@@ -200,5 +200,5 @@ n''')
     assert "no bridge" in refused["errors"][0]["message"], refused
     # built again from the processes, it is bridged and calculates
     ok(harness, f'CLOSE RESULT ALL\nCONFIRM DELETE ON\nDELETE SYSTEM "{NAME}"\n'
-                f'SYSTEM "{NAME}"\nVALIDATE "{NAME}"\n' + calc(model)
+                f'MAKE SYSTEM "{NAME}"\nVALIDATE "{NAME}"\n' + calc(model)
                 + "\nCLOSE RESULT ALL")

@@ -12,10 +12,10 @@ WIDGET = f'''
 CONFIRM DELETE ON
 SET PROCESS FOLDER "00: Test"
 SET FLOW FOLDER "00: Test"
-BRIDGE "electricity", kWh
+MAKE BRIDGE "electricity", kWh
   PROVIDER "{ELECTRICITY}" LOCATION "GB"
 END BRIDGE
-BRIDGE "steel", kg
+MAKE BRIDGE "steel", kg
   PROVIDER "{STEEL}"
 END BRIDGE
 PARAMETER elec = 2.5
@@ -24,7 +24,7 @@ MAKE PROCESS "Widget"
   INPUT USE PROCESS "BRIDGE | electricity | kWh", elec, kWh
   INPUT USE PROCESS "BRIDGE | steel | kg", 0.8, kg
 END PROCESS
-SYSTEM "Widget"
+MAKE SYSTEM "Widget"
 '''
 
 
@@ -156,9 +156,10 @@ def test_long_replies_drop_the_structured_data(harness, monkeypatch):
     harness.call("olcabasic_run", {"code": WIDGET})
     monkeypatch.setattr(server, "MAX_REPLY_CHARS", 1500)
     r = harness.call("olcabasic_run", {
-        "code": 'CONTRIBUTION "Widget" USING "EF v3.1"'})
+        "code": 'CALCULATE "Widget" USING "EF v3.1"\n'
+                'RESULT CONTRIBUTION BY PROCESS'})
     assert r["ok"] and r["data"] == [] and "left out" in r["data_omitted"]
-    assert "Contribution analysis" in r["text"]
+    assert "text truncated" in r["text"]
 
 
 def test_not_connected(monkeypatch):

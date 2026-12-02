@@ -44,9 +44,9 @@ Without the flag, a call to an old tool name is answered with an error that says
 
 | Version 1 tool | olcaBASIC |
 |---|---|
-| `database_info` | `PRINT DATABASE` |
+| `database_info` | `DATABASE INFO` |
 | `set_database_family` | `DATABASE FAMILY "ecoinvent"` |
-| `list_dq_systems` | `PRINT DQ SYSTEMS` |
+| `list_dq_systems` | `FIND DQ SYSTEM ""` for the names, `SHOW DQ SYSTEM "name"` for its indicators in PEDIGREE order |
 | `list_systems` | `FIND SYSTEM "text"` |
 | `list_methods` | `FIND METHOD "text"` |
 | `search_processes` | `FIND PROCESS "text" [AT "GB"] [IN "folder"]` |
@@ -54,34 +54,34 @@ Without the flag, a call to an old tool name is answered with an error that says
 | `chemical_synonyms` | `FIND CHEMICAL "name"` |
 | `process_details` | `SHOW PROCESS "name"` |
 | `system_parameters` | `SHOW SYSTEM "name" PARAMS` |
-| `global_parameters` | `SHOW GLOBAL PARAMS ["text"]` |
+| `global_parameters` | `FIND PARAMETER ["text"]` |
 | `find_unit` | `FIND UNIT "kWh"` |
 | `get_system_links` | `SHOW SYSTEM "name" LINKS ["text"]` |
 | `data_quality` | `SHOW PROCESS "name" QUALITY` |
 | `find_flow_usage` | `SHOW FLOW "name" USAGE [LIMIT n]` |
 | `create_flow` | `MAKE FLOW "name", unit, PRODUCT` |
 | `edit_flow` | `EDIT FLOW "name" ... END EDIT` |
-| `create_bridge` | `BRIDGE "name", unit ... PROVIDER "uuid" ... END BRIDGE` |
+| `create_bridge` | `MAKE BRIDGE "name", unit ... PROVIDER "uuid" ... END BRIDGE` |
 | `create_process` | `MAKE PROCESS "name" ... END PROCESS` |
 | `edit_process` | `EDIT PROCESS "name" ... END EDIT` |
 | `create_global_parameter` | `PARAMETER name = value` at the top level (it becomes a global parameter when a process uses it), `UPDATE PARAMETER` to write one straight away. (From olcaBASIC 0.5.0 `LET` is a program variable and never writes to openLCA.) |
-| `create_system` | `SYSTEM "process name"` |
+| `create_system` | `MAKE SYSTEM "process name"` |
 | `delete_entity` | `CONFIRM DELETE ON`, then `DELETE PROCESS "name"`, `DELETE SYSTEM "name"` or `DELETE FLOW "name"` |
 | `validate_system` | `VALIDATE "system"` |
 | `audit_model` | `AUDIT FOLDER "folder"` |
 | `extract_model` | `EXTRACT FOLDER "folder"` |
 | `calculate` | `CALCULATE "system" USING "method"` |
-| `contribution_analysis` | `CONTRIBUTION "system" USING "method" TOP 10` |
-| `upstream_tree` | `TREE "system" USING "method" CATEGORY "name" LEVELS 3 TOP 5` |
+| `contribution_analysis` | `CALCULATE "system" USING "method"`, then `RESULT CONTRIBUTION BY PROCESS TOP 10` |
+| `upstream_tree` | `CALCULATE "system" USING "method"`, then `RESULT TREE CATEGORY "name" LEVELS 3 TOP 5` (with pedigree scores) |
 | `monte_carlo` | `MONTECARLO "system" USING "method" RUNS 1000` |
-| `inventory_flows` | `INVENTORY "system" USING "method" MAX 50` |
+| `inventory_flows` | `CALCULATE "system" USING "method"`, then `RESULT FLOWS TOP 50` |
 | `scenarios` | `SCENARIO "name" ... END SCENARIO`, then `RUN SCENARIOS ON "system" USING "method"` |
 | `scenarios_csv` | `RUN SCENARIOS ON "system" USING "method" FROM CSV "file.csv"` |
 | `sensitivity` | `SENSITIVITY ON "system" USING "method" BY 10% ... VARY name ... END SENSITIVITY` |
 | `sensitivity_csv` | the same block with `FROM "file.csv"` in place of `VARY` |
 | `help` | the `olcabasic_help` tool |
 
-New in olcaBASIC, with no version 1 tool: the EPD commands (`olcabasic_help` topic `epd`), `PARAMETERISE PROCESS`, `MOVE`, `LINK`, `CHECK`, `SAVE PROGRAM`.
+New in olcaBASIC, with no version 1 tool: the EPD commands (`olcabasic_help` topic `epd`), `PARAMETERISE PROCESS`, `MOVE`, `COPY`, `RENAME`, `IMPORT`, `LINK`, `SAVE PROGRAM`.
 
 `olcabasic_help` with a command name (`MAKE PROCESS`, `SENSITIVITY`) gives the full syntax and an example of each.
 

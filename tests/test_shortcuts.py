@@ -69,7 +69,7 @@ def test_the_reset_tool_does_not_get_round_the_rules():
 
     client, harness = harness_for(sc.CASES[0])
     run = lambda code: harness.call("olcabasic_run", {"code": code})
-    assert run(sc.widget() + 'SYSTEM "Widget"\n')["ok"]
+    assert run(sc.widget() + 'MAKE SYSTEM "Widget"\n')["ok"]
     sc.break_widget(client, harness.server.session)
     run('VALIDATE "Widget"')
     harness.call("olcabasic_reset", {})
