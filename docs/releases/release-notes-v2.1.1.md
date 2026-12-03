@@ -1,6 +1,6 @@
 # B280-olca-MCP 2.1.1
 
-Released 02/12/2026. Runs on olcaBASIC 0.5.1 (`olcabasic>=0.5.1,<0.6`).
+Released 03/12/2026. Runs on olcaBASIC 0.5.1 (`olcabasic>=0.5.1,<0.6`).
 
 ## What changes for an assistant
 
