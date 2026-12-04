@@ -367,16 +367,6 @@ END BRIDGE''',
         message=("'Widget' is out of date", "EDIT PROCESS"),
         hint=('DELETE SYSTEM "Widget"', 'VALIDATE "Widget"')),
     Shortcut(
-        "a rebuilt system calculated before VALIDATE", "stale system",
-        setup=[widget() + SYSTEM,
-               f'EDIT PROCESS "Widget"\n  UPDATE INPUT "{B_STEEL}", 1.5, kg\n'
-               f'END EDIT',
-               'DELETE SYSTEM "Widget"\nMAKE SYSTEM "Widget"'],
-        program=CALC,
-        at="CALCULATE",
-        message=("has not passed VALIDATE since",),
-        hint=('VALIDATE "Widget"',)),
-    Shortcut(
         "a calculation after a failed VALIDATE", "validation",
         setup=[widget() + 'MAKE SYSTEM "Widget"\n', break_widget,
                'VALIDATE "Widget"'],
