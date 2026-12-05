@@ -22,23 +22,7 @@ Python 3.11 or later is needed (`olca-ipc` needs it; 3.10 never worked in practi
 
 ## If you call the version 1 tools
 
-There are two routes.
-
-**Keep them for now.** Set `OLCA_MCP_LEGACY_TOOLS=1` in the server's environment. All 36 tools come back with the same names, arguments and results, alongside the three new ones. They run on the same engine as before; nothing about their behaviour was changed.
-
-```json
-{
-  "mcpServers": {
-    "openLCA": {
-      "command": "python",
-      "args": ["-m", "b280_olca_mcp"],
-      "env": { "OLCA_PORT": "8080", "OLCA_MCP_LEGACY_TOOLS": "1" }
-    }
-  }
-}
-```
-
-Without the flag, a call to an old tool name is answered with an error that says how to switch it on.
+From 2.2.0 there is one route: the 36 version 1 tools were taken out, so the server speaks olcaBASIC only. (2.0 and 2.1 kept them behind `OLCA_MCP_LEGACY_TOOLS=1`; they skipped every rule the language enforces.) A call to an old tool name is answered with an error that says to use `olcabasic_run`.
 
 **Move to `olcabasic_run`.** Each tool has an olcaBASIC command. Send the command as the `code` argument; several commands can go in one call, one per line.
 

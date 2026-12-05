@@ -232,18 +232,14 @@ def test_python_exec_says_how_its_writes_are_checked(client, monkeypatch):
     assert "not olcaBASIC results" in text
 
 
-def test_every_v1_tool_says_it_skips_every_rule(client, monkeypatch):
+def test_the_v1_tools_are_gone(client, monkeypatch):
+    """Taken out in 2.2: the old flag adds nothing."""
     monkeypatch.setenv("OLCA_MCP_LEGACY_TOOLS", "1")
     h = Harness(make_server(client))
-    tools = h.list_tools()
-    legacy = [t for name, t in tools.items()
-              if not name.startswith("olcabasic_")]
-    assert len(legacy) == 36
-    for tool in legacy:
-        assert tool.description.startswith("[v1 tool: it skips every rule"), \
-            tool.name
+    assert set(h.list_tools()) == {"olcabasic_run", "olcabasic_help",
+                                   "olcabasic_reset"}
     text = h.read_resource("lca://knowledge/instructions")
-    assert "skip every rule olcaBASIC enforces" in text
+    assert "skip every rule olcaBASIC enforces" not in text
 
 
 def test_both_stay_off_by_default(harness):

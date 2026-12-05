@@ -49,23 +49,15 @@ def test_python_flag_adds_python_exec(client, monkeypatch):
                              "olcabasic_reset", "python_exec"}
 
 
-def test_legacy_flag_adds_the_36_v1_tools(client, monkeypatch):
+def test_the_old_legacy_flag_adds_nothing(client, monkeypatch):
     monkeypatch.setenv("OLCA_MCP_LEGACY_TOOLS", "1")
-    tools = names(client)
-    assert len(tools) == 39 and "python_exec" not in tools
-    assert {"olcabasic_run", "create_process", "calculate", "help"} <= tools
-
-
-def test_both_flags(client, monkeypatch):
-    monkeypatch.setenv("OLCA_MCP_ALLOW_PYTHON", "1")
-    monkeypatch.setenv("OLCA_MCP_LEGACY_TOOLS", "1")
-    assert len(names(client)) == 40
+    assert names(client) == {"olcabasic_run", "olcabasic_help",
+                             "olcabasic_reset"}
 
 
 @pytest.mark.parametrize("value", ["0", "true", "yes", ""])
 def test_flags_need_exactly_1(client, monkeypatch, value):
     monkeypatch.setenv("OLCA_MCP_ALLOW_PYTHON", value)
-    monkeypatch.setenv("OLCA_MCP_LEGACY_TOOLS", value)
     assert len(names(client)) == 3
 
 
@@ -241,10 +233,10 @@ def test_reset_clears_state_not_the_database(harness, client):
 
 # ── tools that are switched off ──────────────────────────────
 
-def test_v1_tool_without_the_flag_says_how_to_get_it(harness):
+def test_a_v1_tool_says_what_to_use_instead(harness):
     r = harness.call("create_flow", {"name": "x", "unit": "kg"})
     assert "Unknown tool" in r["error"]
-    assert "OLCA_MCP_LEGACY_TOOLS=1" in r["hint"] and "olcabasic_run" in r["hint"]
+    assert "taken out in 2.2" in r["hint"] and "olcabasic_run" in r["hint"]
 
 
 def test_python_exec_without_the_flag(harness):
@@ -303,3 +295,21 @@ def test_server_starts_without_openlca(monkeypatch):
     assert asyncio.run(server.initialise()) is True
     assert server.session is not None and not server.session.connected
     assert server.lca is None
+
+
+def test_a_trace_records_the_calls_and_the_program(client, monkeypatch,
+                                                   tmp_path):
+    import json
+    from conftest import Harness, make_server
+    path = tmp_path / "mcp.jsonl"
+    monkeypatch.setenv("OLCABASIC_TRACE", str(path))
+    h = Harness(make_server(client))
+    h.call("olcabasic_run", {"code": 'PRINT 1 + 1'})
+    recs = [json.loads(x) for x in path.read_text().splitlines()]
+    kinds = [r["event"] for r in recs]
+    assert kinds[0] == "start"
+    assert kinds.index("mcp_call") < kinds.index("run") \
+        < kinds.index("run_end") < kinds.index("mcp_reply")
+    call = recs[kinds.index("mcp_call")]
+    assert call["tool"] == "olcabasic_run"
+    assert call["arguments"]["code"] == "PRINT 1 + 1"

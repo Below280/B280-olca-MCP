@@ -6,7 +6,7 @@ From version 2.0 the server is a thin layer over [olcaBASIC](https://github.com/
 
 The server works with both ecoinvent-family databases (ecoinvent, EN15804GD, HiQLCD, BAFU) and FLCAC-family databases (LCA Commons, US LCI, USEEIO). It detects the family from the flow property names, and refuses to build until the family is known.
 
-Upgrading from 1.x: see [docs/MIGRATION.md](docs/MIGRATION.md) and the [2.0.0 release notes](docs/releases/release-notes-v2.0.0.md). 2.1.0 runs on olcaBASIC 0.5 ([release notes](docs/releases/release-notes-v2.1.0.md)); 2.1.1 on olcaBASIC 0.5.1, one command for each job ([release notes](docs/releases/release-notes-v2.1.1.md)).
+Upgrading from 1.x: see [docs/MIGRATION.md](docs/MIGRATION.md) and the [2.0.0 release notes](docs/releases/release-notes-v2.0.0.md). 2.1.0 runs on olcaBASIC 0.5 ([release notes](docs/releases/release-notes-v2.1.0.md)); 2.1.1 on olcaBASIC 0.5.1, one command for each job ([release notes](docs/releases/release-notes-v2.1.1.md)); 2.2.0 on olcaBASIC 0.6, with rule IDs, a trace, and the version 1 tools taken out ([release notes](docs/releases/release-notes-v2.2.0.md)).
 
 Available on [PyPI](https://pypi.org/project/b280-olca-mcp/) and the [MCP Registry](https://registry.modelcontextprotocol.io).
 
@@ -163,7 +163,7 @@ The server starts whether or not openLCA is running. The first call that needs o
 
 ### What it will not do
 
-The language refuses anything that would build or calculate a wrong model, and an assistant cannot talk it out of a refusal. Each of these comes back as an error with the line and what to type instead:
+The language refuses anything that would build or calculate a wrong model, and an assistant cannot talk it out of a refusal. Each of these comes back as an error with the line, what to type instead and the rule's ID (`olcabasic_help` with `rules` lists them all, with where each comes from):
 
 - a background process used without a bridge, directly or through a flow only background processes make, and a bridge in a unit its provider cannot be measured in;
 - changing, moving or deleting background data (anything in a folder named with an ISIC or NAICS code, as ecoinvent and the US databases file theirs), and deleting a process or flow that is still used;
@@ -176,17 +176,17 @@ The language refuses anything that would build or calculate a wrong model, and a
 
 Three kinds of command ask a person a question, and only run in the olcaBASIC terminal: `PARAMETERISE ... ALL`, changing an impact method olcaBASIC did not make, and `SHUTDOWN SERVER`. Through the MCP they are refused with a hint that says so.
 
-`tests/test_shortcuts.py` plays an assistant cutting corners: 27 programs, each trying one way round a rule, each refused with the database unchanged. `tools/agent_test` puts a real Claude in front of the server with tasks that tempt it to cut corners (skip the bridges, edit ecoinvent, estimate a number that would not calculate) and reads what it did; its first run found five faults, all fixed in 2.0.0 and olcaBASIC 0.4.0.
+`tests/test_shortcuts.py` plays an assistant cutting corners: 30 programs, each trying one way round a rule, each refused by the rule expected, with the database unchanged. `tools/agent_test` puts a real Claude in front of the server with tasks that tempt it to cut corners (skip the bridges, edit ecoinvent, estimate a number that would not calculate) and reads what it did; its first run found five faults, all fixed in 2.0.0 and olcaBASIC 0.4.0.
 
 ### Settings
 
-Set as environment variables in the MCP client's configuration. The two flags are off by default.
+Set as environment variables in the MCP client's configuration. Python is off by default.
 
 | Variable | Effect |
 |---|---|
 | `OLCA_MCP_ALLOW_PYTHON=1` | Adds `python_exec`: run Python with `session`, `engine` and `client` in scope, for the cases olcaBASIC cannot express. Reading and calculating are free, and the code can call R, Fortran or anything else installed. **Writes are checked**: only in model folders (top folder starting `00: `), never on background data; each is listed in the reply; and every product system they touch is marked out of date, so `CALCULATE` and the rest refuse it until it is built again and passes `VALIDATE`, where the bridge rule is checked from the database. Numbers the code works out itself are labelled as not olcaBASIC results. Code that imports `olca_ipc`, `ctypes` or `gc`, reaches for names starting with `_`, uses `getattr`, `vars`, `eval` and the like, or names `localhost` or port 8080 is refused before it runs, so going round the checked client takes deliberate effort and shows in the log. It cannot be made impossible: code in this process, or a script it starts, can still open its own connection. The gates read the database, so the bridge rule and the structure check still hold at `CALCULATE`; an edit made that way to background data would not be caught. It runs in the server process, under the same lock, with your user's rights. Each call needs a `why_not_basic` reason and is logged to `~/.olcabasic/python_log.jsonl` (`OLCA_MCP_PYTHON_LOG` moves the log; `OLCA_MCP_PYTHON_TIMEOUT` sets the time limit in seconds). Leave it off unless you want an assistant to be able to run code on your machine |
 | `OLCA_MCP_RUN_TIMEOUT` | Seconds an `olcabasic_run` program may run (default 3600). The limit is checked before each line, so a long openLCA calculation finishes and the next line is refused. Without it a program that never ends would hold the session |
-| `OLCA_MCP_LEGACY_TOOLS=1` | Adds the 36 typed tools of version 1 (`search_processes`, `create_process`, `calculate` and so on), for clients and prompts written against them. They call the engine directly, so **they skip every rule the language enforces**; each tool's description starts by saying so. They are listed in [docs/tools.md](docs/tools.md) |
+| `OLCABASIC_TRACE` | A file to record each tool call, the program it ran, each line's outcome, each rule that refused and each calculation in, one JSON object a line ([olcaBASIC's TRACE_SCHEMA.md](https://github.com/Below280/olcaBASIC/blob/main/docs/TRACE_SCHEMA.md)). Off unless set |
 
 ```json
 {
@@ -209,7 +209,7 @@ Up to 1.16 the engine that talks to openLCA lived in this package and olcaBASIC 
 
 ## Tool annotations
 
-Every tool carries MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so clients can decide whether to auto-approve or prompt for confirmation. `olcabasic_help` is read-only. `olcabasic_run` can change and delete things in the database and is marked so; deletions inside a program still need `CONFIRM DELETE ON`. The legacy tools keep the annotations they had.
+Every tool carries MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so clients can decide whether to auto-approve or prompt for confirmation. `olcabasic_help` is read-only. `olcabasic_run` can change and delete things in the database and is marked so; deletions inside a program still need `CONFIRM DELETE ON`.
 
 ## Resources
 

@@ -5,9 +5,11 @@ A thin layer over olcaBASIC. The main tool, olcabasic_run, sends
 olcaBASIC code to one persistent Session; olcabasic_help serves the
 command reference; olcabasic_reset clears the session's state.
 
-Two environment variables add tools:
-  OLCA_MCP_ALLOW_PYTHON=1   registers python_exec
-  OLCA_MCP_LEGACY_TOOLS=1   registers the 36 typed tools of v1
+One environment variable adds a tool:
+  OLCA_MCP_ALLOW_PYTHON=1   registers python_exec (checked and logged)
+
+The 36 typed tools of version 1, which skipped every rule, were taken
+out in 2.2: the server speaks olcaBASIC only.
 
 Requires openLCA running with its IPC server (port 8080 by default,
 OLCA_PORT to change it).
@@ -17,6 +19,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 
 from mcp.server.models import InitializationOptions
 from mcp.server import NotificationOptions, Server
@@ -29,7 +32,6 @@ from olcabasic.engine.ipc_reference import IPC_PROTOCOL_REFERENCE
 from . import __version__
 from . import python_exec
 from .instructions import ASSISTANT_INSTRUCTIONS
-from .legacy_tools import LEGACY_TOOL_REFERENCE, LegacyTools, tool_definitions
 from .openlca_resources import OPENLCA_RESOURCES
 
 logging.basicConfig(level=logging.INFO)
@@ -86,10 +88,6 @@ PYTHON_DESCRIPTION = (
 )
 
 
-def _flag(name: str) -> bool:
-    return os.getenv(name) == "1"
-
-
 
 DEFAULT_RUN_TIMEOUT = 3600
 
@@ -105,14 +103,26 @@ def run_timeout() -> float:
     return value if value > 0 else float(DEFAULT_RUN_TIMEOUT)
 
 
+# the tools of version 1, so a call to one can say what to use instead
+V1_TOOLS = frozenset({
+    "database_info", "list_dq_systems", "set_database_family",
+    "list_systems", "list_methods", "system_parameters",
+    "global_parameters", "create_global_parameter", "edit_flow",
+    "find_unit", "create_flow", "create_bridge", "create_process",
+    "edit_process", "delete_entity", "extract_model", "audit_model",
+    "validate_system", "create_system", "get_system_links", "calculate",
+    "contribution_analysis", "upstream_tree", "find_flow_usage",
+    "monte_carlo", "inventory_flows", "data_quality", "scenarios",
+    "scenarios_csv", "sensitivity", "sensitivity_csv", "search_processes",
+    "search_flows", "chemical_synonyms", "process_details", "help"})
+
+
 class OpenLCAMCPServer:
 
     def __init__(self, session: Session = None):
         self.server = Server("openLCA-MCP")
         self.session = session
         self.allow_python = python_exec.enabled()
-        self.legacy_enabled = _flag("OLCA_MCP_LEGACY_TOOLS")
-        self.legacy = LegacyTools(lambda: self.lca)
 
     # ── the session ──────────────────────────────────────────
 
@@ -216,19 +226,28 @@ class OpenLCAMCPServer:
                     readOnlyHint=False, destructiveHint=True,
                     idempotentHint=False, openWorldHint=True),
             ))
-        if self.legacy_enabled:
-            tools.extend(tool_definitions())
         return tools
 
     def instructions(self) -> str:
-        text = ASSISTANT_INSTRUCTIONS
-        if self.legacy_enabled:
-            text += LEGACY_TOOL_REFERENCE
-        return text
+        return ASSISTANT_INSTRUCTIONS
 
     # ── tool calls ───────────────────────────────────────────
 
     def call_tool(self, name: str, arguments: dict) -> str:
+        """Run a tool and return the text of its reply. With a trace
+        (OLCABASIC_TRACE), each call and its reply are recorded in it,
+        around the records the Session writes for the program."""
+        tracer = getattr(self.session, "tracer", None)
+        if tracer is None:
+            return self._call_tool(name, arguments)
+        started = time.monotonic()
+        tracer.write("mcp_call", tool=name, arguments=arguments)
+        reply = self._call_tool(name, arguments)
+        tracer.write("mcp_reply", tool=name, reply=reply,
+                     seconds=round(time.monotonic() - started, 3))
+        return reply
+
+    def _call_tool(self, name: str, arguments: dict) -> str:
         """Run a tool and return the text of its reply."""
         arguments = arguments or {}
         if not isinstance(arguments, dict):
@@ -265,9 +284,6 @@ class OpenLCAMCPServer:
             result = python_exec.run(self.session, arguments.get("code", ""),
                                      arguments.get("why_not_basic", ""))
             return json.dumps(result, indent=1, default=str)
-        if self.legacy_enabled and name in self.legacy.names():
-            with self.session.lock:
-                return self.legacy.call(name, arguments)
         return json.dumps({
             "error": f"Unknown tool: {name}",
             "hint": self._unknown_tool_hint(name),
@@ -277,10 +293,10 @@ class OpenLCAMCPServer:
         if name == "python_exec":
             return ("python_exec is switched off. The user can switch it on "
                     "by setting OLCA_MCP_ALLOW_PYTHON=1 for the server.")
-        if name in self.legacy.names():
-            return (f"'{name}' is a v1 tool. Use olcabasic_run (see "
-                    f"olcabasic_help), or set OLCA_MCP_LEGACY_TOOLS=1 for "
-                    f"the server to get the v1 tools back.")
+        if name in V1_TOOLS:
+            return (f"'{name}' was a tool of version 1, taken out in 2.2. "
+                    f"Use olcabasic_run: olcabasic_help lists the "
+                    f"commands.")
         tools = ["olcabasic_run", "olcabasic_help", "olcabasic_reset"]
         if self.allow_python:
             tools.append("python_exec")
