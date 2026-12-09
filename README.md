@@ -22,7 +22,7 @@ This installs the server and its dependencies in one step: `mcp` and `olcabasic`
 
 ### Development setup (GitHub)
 
-Clone the repository for the latest code, the React dashboard, or if you want to modify the server. The server needs olcaBASIC 0.5, so clone both and install them in place:
+Clone the repository for the latest code, the React dashboard, or if you want to modify the server. The server needs olcaBASIC 0.6, so clone both and install them in place:
 
 ```
 git clone https://github.com/Below280/olcaBASIC.git
