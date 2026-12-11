@@ -6,7 +6,7 @@ From version 2.0 the server is a thin layer over [olcaBASIC](https://github.com/
 
 The server works with both ecoinvent-family databases (ecoinvent, EN15804GD, HiQLCD, BAFU) and FLCAC-family databases (LCA Commons, US LCI, USEEIO). It detects the family from the flow property names, and refuses to build until the family is known.
 
-Upgrading from 1.x: see [docs/MIGRATION.md](docs/MIGRATION.md) and the [2.0.0 release notes](docs/releases/release-notes-v2.0.0.md). 2.1.0 runs on olcaBASIC 0.5 ([release notes](docs/releases/release-notes-v2.1.0.md)); 2.1.1 on olcaBASIC 0.5.1, one command for each job ([release notes](docs/releases/release-notes-v2.1.1.md)); 2.2.0 on olcaBASIC 0.6, with rule IDs, a trace, and the version 1 tools taken out ([release notes](docs/releases/release-notes-v2.2.0.md)).
+Upgrading from 1.x: see [docs/MIGRATION.md](docs/MIGRATION.md) and the [2.0.0 release notes](docs/releases/release-notes-v2.0.0.md). 2.1.0 runs on olcaBASIC 0.5 ([release notes](docs/releases/release-notes-v2.1.0.md)); 2.1.1 on olcaBASIC 0.5.1, one command for each job ([release notes](docs/releases/release-notes-v2.1.1.md)); 2.2.0 on olcaBASIC 0.6, with rule IDs, a trace, and the version 1 tools taken out ([release notes](docs/releases/release-notes-v2.2.0.md)). 2.2.1 needs olcaBASIC 0.6.4, and tightens python_exec's checks after an audit ([release notes](docs/releases/release-notes-v2.2.1.md)).
 
 Available on [PyPI](https://pypi.org/project/b280-olca-mcp/) and the [MCP Registry](https://registry.modelcontextprotocol.io).
 
@@ -22,7 +22,7 @@ This installs the server and its dependencies in one step: `mcp` and `olcabasic`
 
 ### Development setup (GitHub)
 
-Clone the repository for the latest code, the React dashboard, or if you want to modify the server. The server needs olcaBASIC 0.6, so clone both and install them in place:
+Clone the repository for the latest code, the React dashboard, or if you want to modify the server. The server needs olcaBASIC 0.6.4 or later, so clone both and install them in place:
 
 ```
 git clone https://github.com/Below280/olcaBASIC.git

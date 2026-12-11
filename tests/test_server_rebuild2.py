@@ -246,7 +246,9 @@ def test_both_stay_off_by_default(harness):
     assert set(harness.list_tools()) == {
         "olcabasic_run", "olcabasic_help", "olcabasic_reset"}
     text = harness.read_resource("lca://knowledge/instructions")
-    assert "The v1 tools skip the rules" in text
+    # the v1 tools were taken out in 2.2: the instructions no longer
+    # name them (2.2.1)
+    assert "v1 tools" not in text
     assert "not olcaBASIC results" in text
 
 

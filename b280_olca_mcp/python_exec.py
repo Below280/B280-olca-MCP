@@ -142,7 +142,12 @@ def _execute(code: str, namespace: Dict, out: io.StringIO,
 # way to the unchecked connection if it sets out to; these close the
 # ways that need no deliberate effort, so going round the checks can
 # only be done on purpose, and the log shows the code that did it.
-_BLOCKED_MODULES = {"olca_ipc", "ctypes", "gc"}
+# (2.2.1: the HTTP and socket modules, and the ones that reach names
+# by text, so a raw request to the IPC server is not written by habit.
+# subprocess stays open, for R, Fortran and the rest.)
+_BLOCKED_MODULES = {"olca_ipc", "ctypes", "gc", "socket", "http", "urllib",
+                    "urllib3", "requests", "httpx", "aiohttp", "importlib",
+                    "builtins", "inspect"}
 _BLOCKED_CALLS = {"getattr", "setattr", "delattr", "vars", "globals",
                   "locals", "eval", "exec", "compile", "__import__",
                   "breakpoint"}
@@ -150,8 +155,10 @@ _ALLOWED_DUNDERS = {"__name__", "__doc__"}
 _ADDRESSES = ("localhost", "127.0.0.1", "0.0.0.0", "[::1]", ":8080")
 
 
-def going_round(code: str):
-    """None, or the reason the code is refused before it runs."""
+def going_round(code: str, port: int = 8080):
+    """None, or the reason the code is refused before it runs. port: the
+    one the session's openLCA answers on."""
+    addresses = _ADDRESSES + ((f":{port}",) if port != 8080 else ())
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -178,7 +185,7 @@ def going_round(code: str):
                     f"instead (client.get(...), not getattr).")
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             low = node.value.lower()
-            for address in _ADDRESSES:
+            for address in addresses:
                 if address in low:
                     return (f"names the address '{address}'. openLCA is "
                             f"reached only through `client`, which checks "
@@ -200,15 +207,30 @@ def run(session, code: str, why_not_basic: str) -> Dict:
         }
     if not (code or "").strip():
         return {"ok": False, "error": "No code was given."}
-    why = going_round(code)
+    why = going_round(code, getattr(session, "port", 8080) or 8080)
     if why:
         _log({"time": datetime.datetime.now().isoformat(timespec="seconds"),
               "why_not_basic": reason, "code": code, "ok": False,
               "seconds": 0, "writes": 0, "refused": why})
+        _trace(session, "python_exec", why_not_basic=reason, code=code,
+               ok=False, refused=why, writes=[])
         return {"ok": False, "refused": True,
                 "error": f"Refused before it ran: the code {why} If an "
                          f"olcaBASIC command is missing, say so in "
                          f"why_not_basic and do the rest with `client`."}
+
+    # openLCA may have been started after the server (2.2.1: the code
+    # then failed on a session with no engine)
+    if not getattr(session, "offline", False) and not session.connected:
+        try:
+            session.connect()
+        except Exception:
+            pass
+    if session.engine is None or session.client is None:
+        return {"ok": False,
+                "error": "Not connected to openLCA. Start the IPC server in "
+                         "openLCA (Tools > Developer Tools > IPC Server) and "
+                         "try again."}
 
     import olca_schema as o
     from .checked_client import CheckedClient, CheckedSession, settle
@@ -224,6 +246,7 @@ def run(session, code: str, why_not_basic: str) -> Dict:
     outcome: Dict = {}
     limit = timeout_seconds()
     started = time.time()
+    returned = threading.Event()
 
     def worker():
         with session.lock:
@@ -244,6 +267,18 @@ def run(session, code: str, why_not_basic: str) -> Dict:
                 except Exception as ex:   # never lose the result over this
                     outcome["settled"] = {"systems": [], "notes": [
                         f"Could not mark the changed systems: {ex}"]}
+                if returned.is_set():
+                    # the call timed out and has replied: what the code
+                    # wrote afterwards goes in the log (2.2.1)
+                    _log({"time": datetime.datetime.now().isoformat(
+                              timespec="seconds"),
+                          "late": True, "why_not_basic": reason,
+                          "writes": len(checked.writes),
+                          "write_list": list(checked.writes),
+                          "ok": bool(outcome.get("ok"))})
+                    _trace(session, "python_exec_late",
+                           writes=list(checked.writes),
+                           ok=bool(outcome.get("ok")))
 
     thread = threading.Thread(target=worker, name="python_exec", daemon=True)
     thread.start()
@@ -288,6 +323,7 @@ def run(session, code: str, why_not_basic: str) -> Dict:
         "rest), which refuses a system changed here until it is built "
         "again and passes VALIDATE.")
 
+    returned.set()
     _log({
         "time": datetime.datetime.now().isoformat(timespec="seconds"),
         "writes": len(checked.writes),
@@ -296,4 +332,21 @@ def run(session, code: str, why_not_basic: str) -> Dict:
         "ok": result["ok"],
         "seconds": seconds,
     })
+    _trace(session, "python_exec", why_not_basic=reason, code=code,
+           ok=result["ok"], writes=result["writes"],
+           systems_out_of_date=result["systems_out_of_date"],
+           timed_out=bool(result.get("timed_out")), seconds=seconds,
+           error=(result.get("error") or "")[-2000:])
     return result
+
+
+def _trace(session, event: str, **fields) -> None:
+    """The call in the session's trace (OLCABASIC_TRACE), when there is
+    one, so one file holds everything (2.2.1)."""
+    tracer = getattr(session, "tracer", None)
+    if tracer is None:
+        return
+    try:
+        tracer.write(event, **fields)
+    except Exception:
+        pass    # a trace that can't be written must not break the call

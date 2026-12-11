@@ -9,8 +9,8 @@ work count without the checks everything else passes:
   - every write (save, delete, product system built, file attached) is
     recorded and reported back with the result;
   - a write may only touch the model's own folders, those whose top
-    folder starts with '00: ', so background data such as ecoinvent is
-    never edited;
+    folder starts with '00:' (as olcaBASIC reads them), so background
+    data such as ecoinvent is never edited;
   - each product system holding a process the code changed is marked
     out of date and unvalidated, so CALCULATE, MONTECARLO, the EPD
     commands and the rest refuse it until it is built again and passes
@@ -27,7 +27,7 @@ from typing import Dict, List, Optional
 
 import olca_schema as o
 
-MODEL_PREFIX = "00: "
+MODEL_PREFIX = "00:"     # as olcaBASIC reads a model folder (2.2.1)
 
 # JSON-RPC methods that change the database or the server.
 WRITE_METHODS = {
@@ -41,6 +41,10 @@ WRITE_METHODS = {
 
 class WriteRefused(PermissionError):
     """A write the Python route may not make."""
+
+
+class _Unreadable(Exception):
+    """What the database holds could not be read."""
 
 
 def _in_model_folder(category: Optional[str]) -> bool:
@@ -71,6 +75,12 @@ class CheckedClient:
     # ── plumbing ─────────────────────────────────────────────
 
     def __getattr__(self, name):
+        if name == "url":
+            # a second client made from the address would not be
+            # checked (2.2.1)
+            raise AttributeError(
+                "client.url is not open to the Python route: reach "
+                "openLCA through client itself.")
         return getattr(self._client, name)
 
     @contextlib.contextmanager
@@ -92,14 +102,19 @@ class CheckedClient:
                             "folder": category or ""})
 
     def _stored_category(self, type_name: str, entity_id: str):
-        """(exists, category) of what the database holds now."""
+        """(exists, category) of what the database holds now. A read
+        that fails refuses the write: what it would change is not known
+        (2.2.1: it was taken as new)."""
         cls = _schema_class(type_name)
         if cls is None or not entity_id:
             return False, None
         try:
             stored = self._client.get(cls, entity_id)
-        except Exception:
-            stored = None
+        except Exception as ex:
+            raise WriteRefused(
+                f"Refused: the {type_name} {entity_id} could not be read "
+                f"({ex}), so whether it is background data is not known."
+            ) from None
         if stored is None:
             return False, None
         return True, self._folder_of(stored)
@@ -138,9 +153,52 @@ class CheckedClient:
                 f"'{new_category or 'the top folder'}': the Python route "
                 f"writes only in model folders, whose top folder starts "
                 f"with '{MODEL_PREFIX}'. Set its category, for example "
-                f"'{MODEL_PREFIX}My model'.")
+                f"'00: My model'.")
 
     # ── the writing methods of olca_ipc.Client ───────────────
+
+    def _check_global_names(self, entity):
+        """A global parameter is found by its name across the whole
+        database: a second one of the same name would change what every
+        formula using it reads (2.2.1)."""
+        if self._paused or type(entity).__name__ != "Parameter":
+            return
+        scope = getattr(entity, "parameter_scope", None)
+        if str(getattr(scope, "value", scope) or "GLOBAL_SCOPE") \
+                != "GLOBAL_SCOPE":
+            return
+        name = (getattr(entity, "name", "") or "").lower()
+        try:
+            same = [d for d in self._client.get_descriptors(o.Parameter)
+                    if (d.name or "").lower() == name
+                    and d.id != getattr(entity, "id", None)]
+        except Exception as ex:
+            raise WriteRefused(
+                f"Refused to save the global parameter '{entity.name}': "
+                f"the parameters already there could not be read ({ex})."
+            ) from None
+        if same:
+            raise WriteRefused(
+                f"Refused to save the global parameter '{entity.name}': "
+                f"there is one of that name already "
+                f"({same[0].category or 'in the top folder'}), and openLCA "
+                f"finds a global parameter by its name. Use olcaBASIC's "
+                f"PARAMETER or UPDATE PARAMETER, or another name.")
+
+    @staticmethod
+    def _tag_elementary(entity):
+        """An elementary flow made from Python carries olcaBASIC's tag,
+        so the check that a method has a factor for it (FA-01) covers
+        it as it covers flows olcaBASIC made (2.2.1)."""
+        if type(entity).__name__ != "Flow":
+            return
+        kind = getattr(entity, "flow_type", None)
+        if str(getattr(kind, "value", kind) or "") != "ELEMENTARY_FLOW":
+            return
+        from olcabasic.engine.entities import OWN_TAG
+        tags = list(getattr(entity, "tags", None) or [])
+        if OWN_TAG not in tags:
+            entity.tags = tags + [OWN_TAG]
 
     def put(self, entity):
         type_name = type(entity).__name__
@@ -148,6 +206,9 @@ class CheckedClient:
         category = self._folder_of(entity)
         self._check_folder("save", type_name, getattr(entity, "id", ""),
                            name, category)
+        if not self._paused:
+            self._check_global_names(entity)
+            self._tag_elementary(entity)
         out = self._client.put(entity)
         entity_id = getattr(out, "id", None) or getattr(entity, "id", "")
         self._record("save", type_name, entity_id, name, category or "")
@@ -212,6 +273,25 @@ class CheckedClient:
         entity_id = params.get("@id", "")
         name = params.get("name", "")
         category = params.get("category")
+        if type_name == "Category":
+            # folders have no class in olca_schema to read them by, so
+            # their place can't be checked (2.2.1: a delete went through)
+            raise WriteRefused(
+                "Refused: folders are made, moved and deleted with "
+                "olcaBASIC (MKDIR, MOVE, DELETE FOLDER), which checks "
+                "whether they are background data.")
+        if _schema_class(type_name) is None or not entity_id:
+            # what it would change can't be told: not written (2.2.1)
+            raise WriteRefused(
+                f"Refused: '{method}' needs the object's @type (as "
+                f"olca_schema names it, such as 'Process') and its @id.")
+        if action == "save" and type_name in ("Parameter", "Flow"):
+            # the same checks as put
+            entity = _schema_class(type_name).from_dict(params)
+            self._check_global_names(entity)
+            if type_name == "Flow":
+                self._tag_elementary(entity)
+                params = entity.to_dict()
         self._check_folder(action, type_name, entity_id, name,
                            category if action == "save" else None)
         if action == "delete":
@@ -279,9 +359,17 @@ def settle(session, writes: List[Dict]) -> Dict:
             elif w["type"] == "ProductSystem":
                 engine.forget_system_members(w["id"])
                 interp._forget_validation(w["id"])
+                # an open result of it no longer matches it
+                interp._system_changed(w["id"])
                 if w["name"]:
-                    session.runtime.revalidate.add(w["name"])
+                    # olcaBASIC 0.6.3 keys these by (name, reference
+                    # process); a blank reference matches by name
+                    # (2.2.1: a bare name matched nothing)
+                    session.runtime.revalidate.add((w["name"], ""))
                     marked.append(w["name"])
+        if seen and getattr(session.runtime, "epd", None) is not None:
+            # an open EPD's checks no longer show the model
+            session.runtime.epd._reset_progress()
     finally:
         interp.out = old_out
     return {"systems": sorted(set(marked)), "notes": [n for n in notes if n]}

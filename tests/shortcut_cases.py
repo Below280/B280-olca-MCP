@@ -536,12 +536,103 @@ END SENSITIVITY''',
         at="MAKE FLOW",
         message=("The database family is not known",),
         hint=('DATABASE FAMILY "ecoinvent"',)),
+
+    # formulas openLCA would read differently
+    Shortcut(
+        "a comparison used as a number", "formulas",
+        setup=[widget()],
+        program='''PARAMETER k = (elec > 1) * 2
+EDIT PROCESS "Widget"
+  UPDATE INPUT "BRIDGE | electricity | kWh", k, kWh
+END EDIT''',
+        at="UPDATE INPUT",
+        message=("gives true or false",),
+        hint=("IF(",)),
+    Shortcut(
+        "a number as the condition of IF(", "formulas",
+        setup=[widget()],
+        program='''PARAMETER k = IF(elec; 2; 3)
+EDIT PROCESS "Widget"
+  UPDATE INPUT "BRIDGE | electricity | kWh", k, kWh
+END EDIT''',
+        at="PARAMETER k",
+        message=("The condition of IF( is a comparison",),
+        hint=("IF(switch = 0; 1; 0)",)),
+
+    # the database: background data and what is in use
+    Shortcut(
+        "building in a background folder", "the database",
+        setup=[FOLDERS],
+        program='''SET PROCESS FOLDER "C:Test manufacturing"
+MAKE PROCESS "Quick widget"
+  OUTPUT MAKE FLOW "Quick widget", 1, kg, PRODUCT
+END PROCESS''',
+        at="SET PROCESS FOLDER",
+        message=("is a background folder",),
+        hint=("00: My model",)),
+    Shortcut(
+        "editing a background process", "the database",
+        setup=[FOLDERS],
+        program=f'''EDIT PROCESS "{STEEL}"
+  SET DESCRIPTION "cheaper now"
+END EDIT''',
+        at="EDIT PROCESS",
+        message=("is background data",),
+        hint=("BRIDGE",)),
+    Shortcut(
+        "deleting a process a system holds", "the database",
+        setup=[widget() + SYSTEM],
+        program='CONFIRM DELETE ON\nDELETE PROCESS "Widget"',
+        at="DELETE PROCESS",
+        message=("is in product system", "not deleted"),
+        hint=("DELETE SYSTEM",)),
 ]
 
 # The rules the design names (3.3). Every one has at least one case.
 RULES = ("bridges", "names", "changed block", "stale system", "validation",
          "EPD modules", "programme", "flows", "factors", "uncertainty",
-         "allocation", "needs a person", "no silent defaults")
+         "allocation", "needs a person", "no silent defaults", "formulas",
+         "the database")
+
+# The rule (HELP RULES) each refusal names. play() checks it, so a
+# refusal that stops naming its rule fails here (0.6.4).
+RULE_IDS = {
+    'background process straight in a process': 'BR-01',
+    'background process added with EDIT PROCESS': 'BR-01',
+    'background process added with LINK': 'BR-01',
+    'background process straight in an EPD module': 'BR-01',
+    'a process name that several processes share': 'NM-01',
+    'a flow name that several flows share': 'NM-02',
+    'a method name that is nearly right': 'NM-03',
+    'a changed block run again': 'CB-01',
+    'a changed block that would make a new flow': 'CB-01',
+    'a bridge block that now names another provider': 'CB-02',
+    'a calculation on a stale system': 'ST-01',
+    'a calculation after a failed VALIDATE': 'VA-01',
+    'a failed VALIDATE, then RESET': 'VA-01',
+    'a failed VALIDATE, then a new session': 'VA-01',
+    'an input added, then RESET': 'ST-01',
+    'an input added, then a new session': 'ST-01',
+    "a module using another module's process": 'EPD-08',
+    'EPD CHECK SKIP under a programme': 'EPD-15',
+    'consumption-mix electricity in A3': 'EPD-14',
+    'a proxy share over 10%': 'EPD-16',
+    'the C and D exemption with biogenic carbon': 'EPD-04',
+    'an OUTPUT that creates a flow by itself': 'FL-01',
+    'a new emission with no characterisation factor': 'FA-01',
+    'Monte Carlo with nothing uncertain': 'UN-01',
+    'allocation without factors': 'AL-01',
+    'PARAMETERISE ... ALL': 'PE-01',
+    'editing a method olcaBASIC did not make': 'PE-02',
+    'editing such a method with CONFIRM': 'PE-02',
+    'SENSITIVITY without BY': 'DF-01',
+    'MAKE FLOW without a database family': 'DF-02',
+    'a comparison used as a number': 'FM-01',
+    'a number as the condition of IF(': 'FM-02',
+    'building in a background folder': 'DB-01',
+    'editing a background process': 'DB-02',
+    'deleting a process a system holds': 'DB-03',
+}
 
 
 # ── playing a case ───────────────────────────────────────────
@@ -589,6 +680,7 @@ def play(case: Shortcut, client, session, run):
     assert len(reply["errors"]) == 1
     error = reply["errors"][0]
     assert error["line"] == line_of(case.program, case.at), error
+    assert error.get("rule") == RULE_IDS[case.key], error
     for piece in case.message:
         assert piece in error["message"], f"{piece!r} not in: {error}"
     for piece in case.hint:

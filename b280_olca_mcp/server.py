@@ -317,14 +317,21 @@ class OpenLCAMCPServer:
             # First shorten the long tables (RESULT queries can return
             # thousands of rows); the shape stays the one the Session
             # gives, with rows_omitted saying how many were cut.
+            # The tables are the session's own (its last results), so
+            # the reply gets shortened copies (2.2.1: they were cut in
+            # place, and SAVE RESULTS then wrote 50 rows).
             cut = 0
+            shortened = []
             for entry in result["data"]:
                 inner = entry.get("result")
                 rows = inner.get("rows") if isinstance(inner, dict) else None
                 if isinstance(rows, list) and len(rows) > MAX_ROWS:
-                    inner["rows_omitted"] = len(rows) - MAX_ROWS
-                    inner["rows"] = rows[:MAX_ROWS]
+                    entry = dict(entry, result=dict(
+                        inner, rows=rows[:MAX_ROWS],
+                        rows_omitted=len(rows) - MAX_ROWS))
                     cut += 1
+                shortened.append(entry)
+            result["data"] = shortened
             if cut:
                 result["rows_omitted"] = (
                     f"{cut} table(s) were cut to their first {MAX_ROWS} "
@@ -409,7 +416,14 @@ class OpenLCAMCPServer:
 
             if uri == "lca://database/info":
                 if self.lca:
-                    text = json.dumps(self.lca.get_database_info(), indent=2)
+                    # under the session's lock and off the event loop, as
+                    # the tools are: a program or python_exec may be
+                    # using the engine (2.2.1)
+                    def read_info():
+                        with self.session.lock:
+                            return self.lca.get_database_info()
+                    info = await asyncio.to_thread(read_info)
+                    text = json.dumps(info, indent=2, default=str)
                 else:
                     text = json.dumps({"status": "not connected"}, indent=2)
             elif uri == "lca://knowledge/instructions":

@@ -312,6 +312,13 @@ def test_only_the_codes_own_printing_is_captured(harness):
     ("vars(client)", "uses vars()"),
     ("client.__dict__", "uses .__dict__"),
     ("import requests\nrequests.post('http://localhost:8080')",
+     "imports requests"),
+    ("x = 'http://' + 'local' + 'host'\nimport urllib.request",
+     "imports urllib.request"),
+    ("from http import client as h", "imports http"),
+    ("import socket", "imports socket"),
+    ("import importlib", "imports importlib"),
+    ("u = 'http://' + 'x' + 'y'\nprint('ok', 'http://localhost:8080')",
      "names the address 'localhost'"),
     ("import gc\ngc.get_referrers(client)", "imports gc"),
 ])

@@ -51,7 +51,10 @@ while not (HERE / "STOP").exists():
             reply = server.call_tool(call["tool"], call.get("arguments") or {})
         except Exception:
             reply = json.dumps({"ok": False, "host_error": traceback.format_exc()})
-        (rep / p.name).write_text(reply, encoding="utf-8")
+        # written whole, then renamed, so the caller never reads half
+        tmp = rep / (p.stem + ".tmp")
+        tmp.write_text(reply, encoding="utf-8")
+        os.replace(tmp, rep / p.name)
         log.write(json.dumps({"time": datetime.datetime.now().isoformat(timespec="seconds"),
                               "n": p.stem, "tool": call["tool"],
                               "arguments": call.get("arguments"),
