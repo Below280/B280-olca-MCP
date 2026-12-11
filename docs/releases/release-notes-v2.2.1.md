@@ -1,6 +1,6 @@
 # B280-olca-MCP 2.2.1
 
-11/12/2026. Runs on olcaBASIC 0.6.4 or later (`olcabasic>=0.6.4,<0.7`). From an audit of the server by Gemini, every item checked against the code first. What was real is fixed; what was not is listed at the end.
+11/12/2026. Runs on olcaBASIC 0.6.4 or later (`olcabasic>=0.6.4,<0.7`); 0.6.5, released with it, adds two fixes to the dry run. From an audit of the server by Gemini, every item checked against the code first. What was real is fixed; what was not is listed at the end.
 
 ## python_exec
 
@@ -27,7 +27,8 @@ These matter only where the user has switched python_exec on (`OLCA_MCP_ALLOW_PY
 
 - The shortcut suite checks the rule each refusal names, and has cases for the formula rules (FM-01, FM-02) and the database rules (DB-01, DB-02, DB-03). It is the same file as in olcaBASIC's tests.
 - The top-level `examples/` folder, transcripts of the version 1 tools, is removed.
-- `tools/agent_test`'s host writes each reply whole and then renames it, as the caller does with requests.
+- The test suite's fake database and formula reader are the same files as in olcaBASIC's tests, and a test checks that they stay so.
+- `tools/agent_test`'s host writes each reply whole and then renames it, as the caller does with requests; it closes its log and the session's open results when it stops, and its prompt names version 2.2.
 
 ## Checked and left as they are
 

@@ -82,15 +82,18 @@ def test_every_rule_of_the_design_has_a_case():
     assert {case.rule for case in sc.CASES} == set(sc.RULES)
 
 
-def test_the_cases_are_the_ones_olcabasic_tests(tmp_path):
-    """shortcut_cases.py is a copy of the file in olcaBASIC's tests. If
-    olcaBASIC is installed from a source tree, the two must be equal."""
+@pytest.mark.parametrize("name", ["shortcut_cases.py", "fake_client.py",
+                                  "olca_formula.py"])
+def test_the_cases_are_the_ones_olcabasic_tests(name):
+    """The cases, and the fake database they run on (2.2.1), are copies
+    of the files in olcaBASIC's tests. If olcaBASIC is installed from a
+    source tree, each pair must be equal."""
     import os
     import olcabasic
     theirs = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(olcabasic.__file__))), "tests", "shortcut_cases.py")
+        os.path.abspath(olcabasic.__file__))), "tests", name)
     if not os.path.exists(theirs):
         pytest.skip("olcaBASIC is not installed from a source tree")
-    mine = os.path.join(os.path.dirname(__file__), "shortcut_cases.py")
+    mine = os.path.join(os.path.dirname(__file__), name)
     with open(mine, encoding="utf-8") as a, open(theirs, encoding="utf-8") as b:
         assert a.read() == b.read()

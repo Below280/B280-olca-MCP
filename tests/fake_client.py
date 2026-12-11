@@ -27,6 +27,11 @@ from typing import Dict, List, Optional
 
 import olca_schema as o
 
+try:
+    from olca_formula import FormulaError, evaluate
+except ImportError:    # imported as tests.fake_client
+    from tests.olca_formula import FormulaError, evaluate
+
 
 def _uid(*parts) -> str:
     """A stable UUID from a name, so seeded ids are the same every run."""
@@ -39,40 +44,18 @@ def bg_id(name: str, location: str = "") -> str:
     return _uid("proc", name, location)
 
 
-_FORMULA_FUNCS = {
-    "abs": abs, "min": min, "max": max, "sqrt": math.sqrt, "ln": math.log,
-    "log": math.log10, "exp": math.exp, "sin": math.sin, "cos": math.cos,
-    "tan": math.tan, "round": round, "floor": math.floor, "ceil": math.ceil,
-    "pow": pow, "pi": math.pi,
-}
-
+NO_ID_CALLS = []    # get() with no id or name: olca-ipc logs an error
 
 FUTURE_VERSION = "9.0.0"  # a server with the unreleased methods
 
 
-class FormulaError(Exception):
-    pass
-
-
 def eval_formula(formula: str, lookup) -> float:
-    """Evaluate an openLCA-style formula. lookup(name) returns a value."""
-    expr = formula.replace("^", "**")
-
-    class _Names(dict):
-        def __missing__(self, key):
-            if key in _FORMULA_FUNCS:
-                return _FORMULA_FUNCS[key]
-            value = lookup(key)
-            if value is None:
-                raise FormulaError(f"unknown parameter '{key}' in '{formula}'")
-            return value
-
+    """Evaluate a formula as openLCA does (olca_formula.py, a port of
+    openLCA's formula interpreter). lookup(name) returns a value."""
     try:
-        return float(eval(expr, {"__builtins__": {}}, _Names()))
-    except FormulaError:
-        raise
-    except Exception as e:  # pragma: no cover - reported to the caller
-        raise FormulaError(f"cannot evaluate '{formula}': {e}")
+        return evaluate(formula, lookup)
+    except FormulaError as e:
+        raise FormulaError(f"{e} (in '{formula}')")
 
 
 class FakeResult:
@@ -135,10 +118,10 @@ class FakeResult:
 
     def _global_value(self, name, _seen=()):
         for r in self.redefs:
-            if r.name == name and r.context is None:
+            if r.name.lower() == name.lower() and r.context is None:
                 return r.value
         for p in self.client.store["Parameter"].values():
-            if p.name == name:
+            if p.name.lower() == name.lower():    # openLCA ignores case
                 if p.formula and not p.is_input_parameter:
                     if name in _seen:
                         raise FormulaError(f"circular parameter '{name}'")
@@ -152,10 +135,11 @@ class FakeResult:
 
     def _process_value(self, proc, name, _seen=()):
         for r in self.redefs:
-            if r.name == name and r.context is not None and r.context.id == proc.id:
+            if (r.name.lower() == name.lower() and r.context is not None
+                    and r.context.id == proc.id):
                 return r.value
         for p in proc.parameters or []:
-            if p.name == name:
+            if p.name.lower() == name.lower():
                 if p.formula and not p.is_input_parameter:
                     if name in _seen:
                         raise FormulaError(f"circular parameter '{name}'")
@@ -932,6 +916,7 @@ class FakeClient:
 
     def __init__(self):
         self.store: Dict[str, Dict[str, object]] = {t: {} for t in self.TYPES}
+        self.folders: Dict[str, str] = {}   # Category id -> folder name
         self.direct_impacts: Dict[str, Dict[str, float]] = {}
         self.unit_by_id: Dict[str, o.Unit] = {}
         self.calls: List[tuple] = []          # every client call, for tests
@@ -1042,6 +1027,12 @@ class FakeClient:
         return None
 
     def get(self, model_type, uid: str = None, name: str = None):
+        if not uid and not name:
+            # olca-ipc logs 'no ID or name given' for this, once per call,
+            # on the user's screen (bug report of 25/11/2026)
+            import traceback
+            NO_ID_CALLS.append("".join(traceback.format_stack(limit=6)))
+            return None
         self._note("get", model_type.__name__, uid or name)
         table = self._table(model_type)
         entity = table.get(uid) if uid else None
@@ -1071,6 +1062,7 @@ class FakeClient:
             return None               # what openLCA does: the save is refused
         stored = copy.deepcopy(entity)
         self._settle_category(stored)
+        self._add_folders(stored)
         if isinstance(stored, o.ImpactMethod) and self.drops_method_source:
             stored.source = None      # what openLCA 2.6 does
         if isinstance(stored, o.SocialIndicator) and not stored.activity_quantity:
@@ -1080,6 +1072,32 @@ class FakeClient:
                 self.unit_by_id[u.id] = u
         self.store.setdefault(type(stored).__name__, {})[stored.id] = stored
         return self._descriptor(stored)
+
+    # openLCA's model types, as its folders (Category) are keyed
+    MODEL_TYPES = {
+        "Process": "process", "Flow": "flow",
+        "ProductSystem": "product_system", "ImpactMethod": "impact_method",
+        "ImpactCategory": "impact_category", "Parameter": "parameter",
+        "Actor": "actor", "Source": "source", "UnitGroup": "unit_group",
+        "FlowProperty": "flow_property", "Currency": "currency",
+        "Location": "location", "SocialIndicator": "social_indicator",
+        "DQSystem": "dq_system", "Project": "project", "Result": "result",
+        "Epd": "epd"}
+
+    def _add_folders(self, stored):
+        """openLCA keeps a folder (a Category) for each level of an
+        entity's category, and keeps it when the entity is deleted. Its
+        id is KeyGen of 'type/path' in lower case."""
+        from olcabasic.engine.locations import key_of
+        kind = self.MODEL_TYPES.get(type(stored).__name__)
+        category = getattr(stored, "category", None)
+        if not kind or not category:
+            return
+        parts = category.split("/")
+        for n in range(1, len(parts) + 1):
+            path = "/".join(parts[:n])
+            self.folders.setdefault(key_of(f"{kind}/{path.lower()}"),
+                                    parts[n - 1])
 
     def _settle_category(self, stored):
         """openLCA matches folder names whatever their case, and keeps
@@ -1227,8 +1245,13 @@ class FakeClient:
                     process=o.Ref(id=pid, ref_type=o.RefType.Process),
                     exchange=o.ExchangeRef(internal_id=ex.internal_id)))
                 queue.append(provider_id)
+        # as openLCA does: the location's code goes on the end of the name
+        loc = (self.store["Location"].get(root.location.id)
+               if root.location is not None else None)
+        name = root.name + (f" - {loc.code}" if loc is not None and loc.code
+                            else "")
         system = o.ProductSystem(
-            id=str(uuid.uuid4()), name=root.name, category=root.category,
+            id=str(uuid.uuid4()), name=name, category=root.category,
             ref_process=o.Ref(id=root.id, name=root.name,
                               ref_type=o.RefType.Process),
             processes=[o.Ref(id=pid, ref_type=o.RefType.Process) for pid in seen],
@@ -1301,6 +1324,17 @@ class FakeClient:
                 return None, "400: No `path` given"
             self.exports.append(params)
             return "ok", None
+        if (method == "data/get/descriptors" and params
+                and params.get("@type") == "Category"):
+            return [{"@type": "Category", "@id": i, "name": n}
+                    for i, n in self.folders.items()], None
+        if (method == "data/delete" and params
+                and params.get("@type") == "Category"):
+            name = self.folders.pop(params.get("@id"), None)
+            if name is None:
+                return None, "404: not found"
+            return {"@type": "Category", "@id": params["@id"],
+                    "name": name}, None
         if method == "data/get/usage":
             if not params:
                 return None, "-32602: Invalid parameters"
@@ -1379,7 +1413,9 @@ class FakeClient:
         return [e for e in self._table(model_type).values() if e.name == name]
 
     def add_location(self, code: str, name: str) -> o.Ref:
-        loc = o.Location(id=_uid("loc", code), code=code, name=name)
+        # openLCA's reference data: the UUID of the lower-case code
+        from olcabasic.engine.locations import key_of
+        loc = o.Location(id=key_of(code.lower()), code=code, name=name)
         self.store["Location"][loc.id] = loc
         return o.Ref(id=loc.id, name=name, ref_type=o.RefType.Location)
 
@@ -1469,7 +1505,7 @@ def nothing_left_open(client: "FakeClient"):
     when a test ends."""
     from olcabasic.engine import results
     for engine in list(results._ENGINES):
-        if engine.client is client:
+        if getattr(engine.client, "_client", engine.client) is client:
             engine.close_all_results()
     assert client.undisposed() == 0, (
         f"{client.undisposed()} calculation result(s) were never disposed")
